@@ -7,9 +7,11 @@ import { motion } from "framer-motion";
 import { Mail, Lock, User, Recycle, ArrowRight, CheckCircle } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import { useAuth } from "@/context/AuthProvider";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { register } = useAuth();
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -42,27 +44,10 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      const res = await fetch("/api/auth/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: form.name,
-          email: form.email,
-          password: form.password,
-        }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        setError(data.error || "Registration failed");
-        setLoading(false);
-        return;
-      }
-
+      await register(form.name, form.email, form.password);
       router.push("/login?registered=true");
     } catch (err) {
-      setError("Something went wrong. Please try again.");
+      setError(err.message || "Registration failed");
       setLoading(false);
     }
   };

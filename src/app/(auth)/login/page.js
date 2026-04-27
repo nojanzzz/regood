@@ -2,17 +2,23 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { Mail, Lock, Recycle, ArrowRight } from "lucide-react";
+import { Mail, Lock, Recycle, ArrowRight, CheckCircle } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import { useAuth } from "@/context/AuthProvider";
 
 export default function LoginPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const { login } = useAuth();
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const justRegistered = searchParams.get("registered") === "true";
+  const callbackUrl = searchParams.get("callbackUrl") || "/marketplace";
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -20,27 +26,11 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        setError(data.error || "Invalid credentials");
-        setLoading(false);
-        return;
-      }
-
-      // Store token in cookie/localStorage
-      localStorage.setItem("regoods_token", data.token);
-      localStorage.setItem("regoods_user", JSON.stringify(data.user));
-      router.push("/marketplace");
+      await login(form.email, form.password);
+      router.push(callbackUrl);
       router.refresh();
     } catch (err) {
-      setError("Something went wrong. Please try again.");
+      setError(err.message || "Invalid credentials");
       setLoading(false);
     }
   };
@@ -109,6 +99,31 @@ export default function LoginPage() {
           </p>
         </div>
 
+        {/* Registration success */}
+        {justRegistered && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            style={{
+              padding: "12px 16px",
+              borderRadius: "var(--radius-md)",
+              background: "rgba(16, 185, 129, 0.1)",
+              border: "1px solid rgba(16, 185, 129, 0.2)",
+              color: "var(--color-primary-light)",
+              fontSize: 14,
+              marginBottom: 24,
+              textAlign: "center",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+            }}
+          >
+            <CheckCircle size={16} />
+            Account created! Please sign in.
+          </motion.div>
+        )}
+
         {error && (
           <motion.div
             initial={{ opacity: 0, y: -10 }}
@@ -153,7 +168,6 @@ export default function LoginPage() {
             <Button
               type="submit"
               loading={loading}
-              className="w-full"
               style={{ width: "100%", justifyContent: "center" }}
             >
               Sign In
@@ -162,10 +176,27 @@ export default function LoginPage() {
           </div>
         </form>
 
+        {/* Demo hint */}
         <div
           style={{
             textAlign: "center",
-            marginTop: 24,
+            marginTop: 16,
+            padding: "12px 16px",
+            borderRadius: "var(--radius-md)",
+            background: "rgba(245, 158, 11, 0.08)",
+            border: "1px solid rgba(245, 158, 11, 0.15)",
+            fontSize: 13,
+            color: "var(--color-text-muted)",
+          }}
+        >
+          <strong style={{ color: "var(--color-accent)" }}>Demo:</strong>{" "}
+          demo@regoods.com / Demo1234
+        </div>
+
+        <div
+          style={{
+            textAlign: "center",
+            marginTop: 20,
             fontSize: 14,
             color: "var(--color-text-muted)",
           }}

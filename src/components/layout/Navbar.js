@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Menu,
@@ -15,6 +15,7 @@ import {
   Plus,
   Recycle,
 } from "lucide-react";
+import { useAuth } from "@/context/AuthProvider";
 
 const navLinks = [
   { href: "/marketplace", label: "Marketplace", icon: ShoppingBag },
@@ -22,8 +23,10 @@ const navLinks = [
   { href: "/about", label: "About", icon: Recycle },
 ];
 
-export default function Navbar({ user }) {
+export default function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const { user, logout } = useAuth();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -36,6 +39,12 @@ export default function Navbar({ user }) {
   useEffect(() => {
     setMobileOpen(false);
   }, [pathname]);
+
+  const handleLogout = async () => {
+    await logout();
+    router.push("/");
+    router.refresh();
+  };
 
   return (
     <>
@@ -189,9 +198,13 @@ export default function Navbar({ user }) {
                     justifyContent: "center",
                     textDecoration: "none",
                     border: "2px solid rgba(16, 185, 129, 0.3)",
+                    fontSize: 15,
+                    fontWeight: 700,
+                    color: "white",
                   }}
+                  title={user.name}
                 >
-                  <User size={18} color="white" />
+                  {user.name?.charAt(0).toUpperCase() || <User size={18} />}
                 </Link>
               </>
             ) : (
@@ -349,6 +362,20 @@ export default function Navbar({ user }) {
                     <User size={16} />
                     Profile
                   </Link>
+                  <button
+                    onClick={handleLogout}
+                    className="btn-ghost"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 8,
+                      width: "100%",
+                    }}
+                  >
+                    <LogOut size={16} />
+                    Sign Out
+                  </button>
                 </>
               ) : (
                 <>
@@ -398,7 +425,6 @@ export default function Navbar({ user }) {
         )}
       </AnimatePresence>
 
-      {/* CSS for responsive hiding */}
       <style jsx global>{`
         .hidden-mobile {
           display: flex !important;

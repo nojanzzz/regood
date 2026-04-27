@@ -731,7 +731,7 @@ function CTASection() {
 export default function HomePage() {
   return (
     <>
-      <Navbar user={null} />
+      <Navbar />
       <main>
         <HeroSection />
         <FeaturesSection />

@@ -1,27 +1,15 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
+import { setSession } from "@/lib/auth";
+import { getPrisma } from "@/lib/prisma";
 
-// In-memory user store shared reference
-// In production, this would query the database via Prisma
-let users = [];
-
-// Simple JWT-like token generation (for demo)
-function generateToken(user) {
-  const payload = {
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    iat: Date.now(),
-  };
-  // Base64 encode (not secure for production — use proper JWT library)
-  return Buffer.from(JSON.stringify(payload)).toString("base64");
-}
+const DEMO_EMAIL = "demo@regoods.com";
+const DEMO_PASSWORD = "Demo1234";
 
 export async function POST(request) {
   try {
     const { email, password } = await request.json();
 
-    // Validation
     if (!email || !password) {
       return NextResponse.json(
         { error: "Email and password are required" },
@@ -29,53 +17,60 @@ export async function POST(request) {
       );
     }
 
-    // Find user
-    const user = users.find((u) => u.email === email);
-    if (!user) {
-      // For demo, also check if no users exist and create a demo account
-      if (email === "demo@regoods.com" && password === "Demo1234") {
-        const token = generateToken({
-          id: "demo_user",
-          email: "demo@regoods.com",
-          name: "Demo User",
-        });
+    let user;
+    const prisma = getPrisma();
 
-        return NextResponse.json({
-          message: "Login successful",
-          token,
-          user: {
-            id: "demo_user",
-            name: "Demo User",
-            email: "demo@regoods.com",
-            image: null,
-          },
-        });
+    if (prisma) {
+      // Database mode
+      user = await prisma.user.findUnique({ where: { email } });
+
+      if (!user) {
+        return NextResponse.json(
+          { error: "Invalid email or password" },
+          { status: 401 }
+        );
       }
 
-      return NextResponse.json(
-        { error: "Invalid email or password" },
-        { status: 401 }
-      );
+      const valid = await bcrypt.compare(password, user.password);
+      if (!valid) {
+        return NextResponse.json(
+          { error: "Invalid email or password" },
+          { status: 401 }
+        );
+      }
+    } else {
+      // In-memory / demo mode
+      if (email === DEMO_EMAIL && password === DEMO_PASSWORD) {
+        user = { id: "demo_user", name: "Demo User", email: DEMO_EMAIL };
+      } else {
+        if (!globalThis.__regoodsUsers) globalThis.__regoodsUsers = [];
+        user = globalThis.__regoodsUsers.find((u) => u.email === email);
+
+        if (!user) {
+          return NextResponse.json(
+            { error: "Invalid email or password" },
+            { status: 401 }
+          );
+        }
+
+        const valid = await bcrypt.compare(password, user.password);
+        if (!valid) {
+          return NextResponse.json(
+            { error: "Invalid email or password" },
+            { status: 401 }
+          );
+        }
+      }
     }
 
-    // Compare password
-    const isValidPassword = await bcrypt.compare(password, user.password);
-    if (!isValidPassword) {
-      return NextResponse.json(
-        { error: "Invalid email or password" },
-        { status: 401 }
-      );
-    }
+    // Set HttpOnly session cookie
+    const token = await setSession(user);
 
-    // Generate token
-    const token = generateToken(user);
-
-    // Return user (without password)
-    const { password: _, ...userWithoutPassword } = user;
+    const { password: _, ...safe } = user;
     return NextResponse.json({
       message: "Login successful",
       token,
-      user: userWithoutPassword,
+      user: safe,
     });
   } catch (error) {
     console.error("Login error:", error);

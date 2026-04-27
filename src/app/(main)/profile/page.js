@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
+import { useRouter } from "next/navigation";
 import {
   User,
   Mail,
@@ -11,30 +11,22 @@ import {
   LogOut,
   Edit3,
   ShoppingBag,
-  TrendingUp,
   Calendar,
   Shield,
 } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
+import { useAuth } from "@/context/AuthProvider";
 import { sampleProducts, formatPrice } from "@/lib/data";
 
 export default function ProfilePage() {
-  const [user, setUser] = useState(null);
+  const { user, logout } = useAuth();
+  const router = useRouter();
 
-  useEffect(() => {
-    const storedUser = localStorage.getItem("regoods_user");
-    if (storedUser) {
-      setUser(JSON.parse(storedUser));
-    }
-  }, []);
-
-  // Demo user for display
   const displayUser = user || {
-    name: "Demo User",
-    email: "demo@regoods.com",
-    createdAt: "2026-01-15",
+    name: "Loading...",
+    email: "...",
   };
 
   const userProducts = sampleProducts.slice(0, 3);
@@ -43,8 +35,14 @@ export default function ProfilePage() {
     { label: "Items Listed", value: "12", icon: Package },
     { label: "Items Sold", value: "8", icon: ShoppingBag },
     { label: "Avg Rating", value: "4.8", icon: Star },
-    { label: "Member Since", value: "Jan 2026", icon: Calendar },
+    { label: "Member Since", value: "Apr 2026", icon: Calendar },
   ];
+
+  const handleLogout = async () => {
+    await logout();
+    router.push("/");
+    router.refresh();
+  };
 
   return (
     <div className="section-padding">
@@ -75,7 +73,7 @@ export default function ProfilePage() {
                 border: "3px solid rgba(16, 185, 129, 0.3)",
               }}
             >
-              {displayUser.name.charAt(0).toUpperCase()}
+              {displayUser.name?.charAt(0).toUpperCase() || "?"}
             </div>
             <div style={{ flex: 1 }}>
               <div
@@ -154,19 +152,11 @@ export default function ProfilePage() {
                       <stat.icon size={20} color="var(--color-primary)" />
                     </div>
                     <div>
-                      <div
-                        style={{
-                          fontSize: 22,
-                          fontWeight: 800,
-                        }}
-                      >
+                      <div style={{ fontSize: 22, fontWeight: 800 }}>
                         {stat.value}
                       </div>
                       <div
-                        style={{
-                          fontSize: 12,
-                          color: "var(--color-text-muted)",
-                        }}
+                        style={{ fontSize: 12, color: "var(--color-text-muted)" }}
                       >
                         {stat.label}
                       </div>
@@ -180,21 +170,11 @@ export default function ProfilePage() {
           {/* My Listings */}
           <div style={{ marginBottom: 40 }}>
             <h2
-              style={{
-                fontSize: 20,
-                fontWeight: 700,
-                marginBottom: 20,
-              }}
+              style={{ fontSize: 20, fontWeight: 700, marginBottom: 20 }}
             >
               My Listings
             </h2>
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: 12,
-              }}
-            >
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               {userProducts.map((product, i) => (
                 <motion.div
                   key={product.id}
@@ -238,26 +218,11 @@ export default function ProfilePage() {
                           />
                         </div>
                         <div>
-                          <h4
-                            style={{
-                              fontSize: 15,
-                              fontWeight: 600,
-                              marginBottom: 4,
-                            }}
-                          >
+                          <h4 style={{ fontSize: 15, fontWeight: 600, marginBottom: 4 }}>
                             {product.name}
                           </h4>
-                          <div
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              gap: 8,
-                            }}
-                          >
-                            <span
-                              className="gradient-text"
-                              style={{ fontWeight: 700, fontSize: 14 }}
-                            >
+                          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                            <span className="gradient-text" style={{ fontWeight: 700, fontSize: 14 }}>
                               {formatPrice(product.price)}
                             </span>
                             <Badge condition={product.condition} />
@@ -265,10 +230,7 @@ export default function ProfilePage() {
                         </div>
                       </div>
                       <div style={{ display: "flex", gap: 8 }}>
-                        <Button
-                          variant="ghost"
-                          style={{ padding: "6px 14px", fontSize: 13 }}
-                        >
+                        <Button variant="ghost" style={{ padding: "6px 14px", fontSize: 13 }}>
                           <Edit3 size={14} />
                           Edit
                         </Button>
@@ -280,26 +242,17 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          {/* Actions */}
+          {/* Account Actions */}
           <Card hover={false}>
             <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 16 }}>
               Account Settings
             </h3>
-            <div
-              style={{ display: "flex", gap: 12, flexWrap: "wrap" }}
-            >
+            <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
               <Button variant="secondary">
                 <Settings size={16} />
                 Settings
               </Button>
-              <Button
-                variant="danger"
-                onClick={() => {
-                  localStorage.removeItem("regoods_token");
-                  localStorage.removeItem("regoods_user");
-                  window.location.href = "/";
-                }}
-              >
+              <Button variant="danger" onClick={handleLogout}>
                 <LogOut size={16} />
                 Sign Out
               </Button>

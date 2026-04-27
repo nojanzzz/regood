@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-
-// In-memory user store (will be replaced with Prisma + Supabase)
-// This is a temporary solution for demo purposes
-let users = [];
+import { getPrisma } from "@/lib/prisma";
 
 export async function POST(request) {
   try {
@@ -24,38 +21,76 @@ export async function POST(request) {
       );
     }
 
-    // Check if email exists
-    const existingUser = users.find((u) => u.email === email);
-    if (existingUser) {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
       return NextResponse.json(
-        { error: "Email already registered" },
-        { status: 409 }
+        { error: "Please enter a valid email address" },
+        { status: 400 }
       );
     }
 
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 12);
 
-    // Create user
-    const user = {
-      id: `user_${Date.now()}`,
-      name,
-      email,
-      password: hashedPassword,
-      image: null,
-      createdAt: new Date().toISOString(),
-    };
+    const prisma = getPrisma();
 
-    users.push(user);
+    if (prisma) {
+      // Database mode
+      const existingUser = await prisma.user.findUnique({
+        where: { email },
+      });
 
-    // Return success (without password)
-    const { password: _, ...userWithoutPassword } = user;
-    return NextResponse.json(
-      { message: "Account created successfully", user: userWithoutPassword },
-      { status: 201 }
-    );
+      if (existingUser) {
+        return NextResponse.json(
+          { error: "An account with this email already exists" },
+          { status: 409 }
+        );
+      }
+
+      const user = await prisma.user.create({
+        data: { name, email, password: hashedPassword },
+      });
+
+      const { password: _, ...safe } = user;
+      return NextResponse.json(
+        { message: "Account created successfully", user: safe },
+        { status: 201 }
+      );
+    } else {
+      // In-memory fallback (demo mode)
+      if (!globalThis.__regoodsUsers) globalThis.__regoodsUsers = [];
+
+      const existing = globalThis.__regoodsUsers.find((u) => u.email === email);
+      if (existing) {
+        return NextResponse.json(
+          { error: "An account with this email already exists" },
+          { status: 409 }
+        );
+      }
+
+      const user = {
+        id: `user_${Date.now()}`,
+        name,
+        email,
+        password: hashedPassword,
+        createdAt: new Date().toISOString(),
+      };
+      globalThis.__regoodsUsers.push(user);
+
+      const { password: _, ...safe } = user;
+      return NextResponse.json(
+        { message: "Account created successfully", user: safe },
+        { status: 201 }
+      );
+    }
   } catch (error) {
     console.error("Registration error:", error);
+    if (error?.code === "P2002") {
+      return NextResponse.json(
+        { error: "An account with this email already exists" },
+        { status: 409 }
+      );
+    }
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 }

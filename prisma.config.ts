@@ -1,0 +1,14 @@
+import "dotenv/config";
+import { defineConfig } from "prisma/config";
+
+export default defineConfig({
+  schema: "prisma/schema.prisma",
+  migrations: {
+    path: "prisma/migrations",
+  },
+  datasource: {
+    // Use direct connection for Prisma CLI operations (migrations, db push)
+    // The pooled URL (DATABASE_URL) is used at runtime in the app
+    url: process.env["DIRECT_URL"],
+  },
+});
